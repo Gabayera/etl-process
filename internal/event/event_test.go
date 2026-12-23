@@ -27,8 +27,9 @@ func TestNewRandom(t *testing.T) {
 		if !allowed[e.EventType] {
 			t.Fatalf("unexpected EventType: %q", e.EventType)
 		}
-		if e.Amount < 0 || e.Amount > 1000 {
-			t.Fatalf("Amount out of range: %v", e.Amount)
+		// NewRandom produces 100..100000 cents (1.00..1000.00 dollars).
+		if e.AmountCents < 100 || e.AmountCents > 100000 {
+			t.Fatalf("AmountCents out of range [100,100000]: %d", e.AmountCents)
 		}
 		if e.CreatedAt.IsZero() {
 			t.Fatal("CreatedAt is zero")
