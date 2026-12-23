@@ -10,7 +10,7 @@ import (
 	"etl-process/internal/event"
 )
 
-var stagingColumns = []string{"id", "user_id", "event_type", "amount", "created_at"}
+var stagingColumns = []string{"id", "user_id", "event_type", "amount_cents", "created_at"}
 
 type Loader struct {
 	pool *pgxpool.Pool
@@ -55,7 +55,7 @@ func (l *Loader) Load(ctx context.Context, events []event.Event) (int, error) {
 	id          UUID           NOT NULL,
 	user_id     TEXT           NOT NULL,
 	event_type  TEXT           NOT NULL,
-	amount      NUMERIC(12,2)  NOT NULL,
+	amount_cents BIGINT  NOT NULL,
 	created_at  TIMESTAMPTZ    NOT NULL
 	) ON COMMIT DROP`
 
@@ -67,7 +67,7 @@ func (l *Loader) Load(ctx context.Context, events []event.Event) (int, error) {
 	// len(events) avoids reallocations during the copy.
 	rows := make([][]any, len(events))
 	for i, e := range events {
-		rows[i] = []any{e.ID, e.UserID, e.EventType, e.Amount, e.CreatedAt}
+		rows[i] = []any{e.ID, e.UserID, e.EventType, e.AmountCents, e.CreatedAt}
 	}
 
 	if _, err := tx.CopyFrom(
@@ -84,8 +84,8 @@ func (l *Loader) Load(ctx context.Context, events []event.Event) (int, error) {
 	// created_at; Postgres requires the partition key in every unique
 	// constraint, so the PK is composite.
 	const merge = `
-	INSERT INTO events (id, user_id, event_type, amount, created_at)
-	SELECT id, user_id, event_type, amount, created_at
+	INSERT INTO events (id, user_id, event_type, amount_cents, created_at)
+	SELECT id, user_id, event_type, amount_cents, created_at
 	FROM events_staging
 	ON CONFLICT (id, created_at) DO NOTHING`
 

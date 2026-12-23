@@ -43,13 +43,13 @@ func mustCleanup(t *testing.T, pool *pgxpool.Pool, ids ...string) {
 	})
 }
 
-func testEvent(id, userID, eventType string, amount float64) event.Event {
+func testEvent(id, userID, eventType string, amountCents int64) event.Event {
 	return event.Event{
-		ID:        id,
-		UserID:    userID,
-		EventType: eventType,
-		Amount:    amount,
-		CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
+		ID:          id,
+		UserID:      userID,
+		EventType:   eventType,
+		AmountCents: amountCents,
+		CreatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 	}
 }
 
@@ -62,7 +62,7 @@ func TestLoadInsertsRows(t *testing.T) {
 
 	l := New(pool)
 	events := []event.Event{
-		testEvent(id1, "user-a", "purchase", 12.34),
+		testEvent(id1, "user-a", "purchase", 1234),
 		testEvent(id2, "user-b", "signup", 0),
 	}
 
@@ -78,7 +78,7 @@ func TestLoadInsertsRows(t *testing.T) {
 	}
 
 	rows, err := pool.Query(ctx,
-		"SELECT id::text, user_id, event_type, amount FROM events WHERE id = ANY($1::uuid[])",
+		"SELECT id::text, user_id, event_type, amount_cents FROM events WHERE id = ANY($1::uuid[])",
 		[]string{id1, id2})
 	if err != nil {
 		t.Fatalf("query back: %v", err)
@@ -88,7 +88,7 @@ func TestLoadInsertsRows(t *testing.T) {
 	got := map[string]event.Event{}
 	for rows.Next() {
 		var e event.Event
-		if err := rows.Scan(&e.ID, &e.UserID, &e.EventType, &e.Amount); err != nil {
+		if err := rows.Scan(&e.ID, &e.UserID, &e.EventType, &e.AmountCents); err != nil {
 			t.Fatalf("scan: %v", err)
 		}
 		got[e.ID] = e
@@ -100,10 +100,10 @@ func TestLoadInsertsRows(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("expected 2 rows, got %d", len(got))
 	}
-	if got[id1].UserID != "user-a" || got[id1].EventType != "purchase" || got[id1].Amount != 12.34 {
+	if got[id1].UserID != "user-a" || got[id1].EventType != "purchase" || got[id1].AmountCents != 1234 {
 		t.Fatalf("row id1 mismatch: %+v", got[id1])
 	}
-	if got[id2].UserID != "user-b" || got[id2].EventType != "signup" || got[id2].Amount != 0 {
+	if got[id2].UserID != "user-b" || got[id2].EventType != "signup" || got[id2].AmountCents != 0 {
 		t.Fatalf("row id2 mismatch: %+v", got[id2])
 	}
 }
@@ -115,7 +115,7 @@ func TestLoadIsIdempotentOnDuplicateID(t *testing.T) {
 	mustCleanup(t, pool, id)
 
 	l := New(pool)
-	e := testEvent(id, "user-x", "login", 5.00)
+	e := testEvent(id, "user-x", "login", 500)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -173,8 +173,8 @@ func TestLoadMixedFreshAndDuplicate(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	existing := testEvent(existingID, "user-e", "signup", 1.00)
-	fresh := testEvent(freshID, "user-f", "purchase", 9.99)
+	existing := testEvent(existingID, "user-e", "signup", 100)
+	fresh := testEvent(freshID, "user-f", "purchase", 999)
 
 	if _, err := l.Load(ctx, []event.Event{existing}); err != nil {
 		t.Fatalf("seed Load: %v", err)
@@ -200,11 +200,11 @@ func TestLoadLargeBatch(t *testing.T) {
 		id := uuid.NewString()
 		ids[i] = id
 		events[i] = event.Event{
-			ID:        id,
-			UserID:    "user-batch",
-			EventType: "purchase",
-			Amount:    1.00,
-			CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
+			ID:          id,
+			UserID:      "user-batch",
+			EventType:   "purchase",
+			AmountCents: 100,
+			CreatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 		}
 	}
 
