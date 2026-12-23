@@ -100,11 +100,11 @@ func TestWriterSendAndReadBack(t *testing.T) {
 	defer cancel()
 
 	bad := event.Event{
-		ID:        uuid.NewString(),
-		UserID:    "",
-		EventType: "purchase",
-		Amount:    10.00,
-		CreatedAt: time.Now().UTC(),
+		ID:          uuid.NewString(),
+		UserID:      "",
+		EventType:   "purchase",
+		AmountCents: 1000,
+		CreatedAt:   time.Now().UTC(),
 	}
 	reason := "empty user_id"
 
@@ -158,11 +158,11 @@ func TestReplay(t *testing.T) {
 	defer cancel()
 
 	e := event.Event{
-		ID:        uuid.NewString(),
-		UserID:    "user-1",
-		EventType: "purchase",
-		Amount:    1.00,
-		CreatedAt: time.Now().UTC(),
+		ID:          uuid.NewString(),
+		UserID:      "user-1",
+		EventType:   "purchase",
+		AmountCents: 100,
+		CreatedAt:   time.Now().UTC(),
 	}
 	if err := w.Send(ctx, e, "test"); err != nil {
 		t.Fatalf("dlq Send: %v", err)
