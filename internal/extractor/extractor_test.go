@@ -142,8 +142,8 @@ func TestFetchReadsPublishedEvents(t *testing.T) {
 		if g.EventType != w.EventType {
 			t.Fatalf("type mismatch: want %q got %q", w.EventType, g.EventType)
 		}
-		if g.Amount != w.Amount {
-			t.Fatalf("amount mismatch: want %v got %v", w.Amount, g.Amount)
+		if g.AmountCents != w.AmountCents {
+			t.Fatalf("amount_cents mismatch: want %d got %d", w.AmountCents, g.AmountCents)
 		}
 	}
 

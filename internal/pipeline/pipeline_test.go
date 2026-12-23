@@ -92,11 +92,11 @@ func (f *blockingFetcher) Fetch(ctx context.Context, max int) ([]event.Event, fu
 
 func validEvent() event.Event {
 	return event.Event{
-		ID:        uuid.NewString(),
-		UserID:    "user-1",
-		EventType: "purchase",
-		Amount:    10.00,
-		CreatedAt: time.Now().UTC(),
+		ID:          uuid.NewString(),
+		UserID:      "user-1",
+		EventType:   "purchase",
+		AmountCents: 1000,
+		CreatedAt:   time.Now().UTC(),
 	}
 }
 
