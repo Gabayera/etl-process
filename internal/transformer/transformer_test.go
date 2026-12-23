@@ -12,11 +12,11 @@ import (
 
 func validEvent() event.Event {
 	return event.Event{
-		ID:        uuid.NewString(),
-		UserID:    "user-1",
-		EventType: "purchase",
-		Amount:    10.50,
-		CreatedAt: time.Now().UTC(),
+		ID:          uuid.NewString(),
+		UserID:      "user-1",
+		EventType:   "purchase",
+		AmountCents: 1050,
+		CreatedAt:   time.Now().UTC(),
 	}
 }
 
@@ -29,8 +29,8 @@ func TestTransformValid(t *testing.T) {
 	if out.ID != in.ID || out.UserID != in.UserID || out.EventType != in.EventType {
 		t.Fatal("transform mutated identity fields")
 	}
-	if out.Amount != in.Amount {
-		t.Fatalf("amount changed: want %v got %v", in.Amount, out.Amount)
+	if out.AmountCents != in.AmountCents {
+		t.Fatalf("amount_cents changed: want %d got %d", in.AmountCents, out.AmountCents)
 	}
 }
 
@@ -96,21 +96,37 @@ func TestTransformTrimsUserID(t *testing.T) {
 
 func TestTransformRejectsNegativeAmount(t *testing.T) {
 	in := validEvent()
-	in.Amount = -0.01
+	in.AmountCents = -1
 	if _, err := Transform(in); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expected ErrInvalid, got %v", err)
 	}
 }
 
-func TestTransformRoundsAmount(t *testing.T) {
+// Zero cents (0.00) is a valid amount — signup/login events carry it.
+// This is the lower boundary of the valid range; the upper boundary is not
+// enforced in Transform (any non-negative int64 is accepted).
+func TestTransformAcceptsZeroAmountCents(t *testing.T) {
 	in := validEvent()
-	in.Amount = 10.999
+	in.AmountCents = 0
+	out, err := Transform(in)
+	if err != nil {
+		t.Fatalf("unexpected error for zero amount_cents: %v", err)
+	}
+	if out.AmountCents != 0 {
+		t.Fatalf("expected 0, got %d", out.AmountCents)
+	}
+}
+
+// Large but non-negative int64 values pass Transform unchanged.
+func TestTransformPreservesLargeAmountCents(t *testing.T) {
+	in := validEvent()
+	in.AmountCents = 99999999
 	out, err := Transform(in)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if out.Amount != 11.00 {
-		t.Fatalf("expected 11.00, got %v", out.Amount)
+	if out.AmountCents != 99999999 {
+		t.Fatalf("expected 99999999, got %d", out.AmountCents)
 	}
 }
 

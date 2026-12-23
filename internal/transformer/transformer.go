@@ -3,7 +3,6 @@ package transformer
 import (
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -43,11 +42,9 @@ func Transform(e event.Event) (event.Event, error) {
 		return event.Event{}, fmt.Errorf("%w: unknown event_type %q", ErrInvalid, e.EventType)
 	}
 
-	if e.Amount < 0 {
-		return event.Event{}, fmt.Errorf("%w: negative amount %v", ErrInvalid, e.Amount)
+	if e.AmountCents < 0 {
+		return event.Event{}, fmt.Errorf("%w: negative amount_cents %d", ErrInvalid, e.AmountCents)
 	}
-	e.Amount = math.Round(e.Amount*100) / 100
-
 	if e.CreatedAt.IsZero() {
 		return event.Event{}, fmt.Errorf("%w: zero created_at", ErrInvalid)
 	}
