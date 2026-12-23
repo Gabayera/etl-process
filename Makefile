@@ -1,7 +1,8 @@
 POSTGRES_DSN ?= postgres://etl:etl@localhost:5433/etl?sslmode=disable
+GOOSE_VERSION ?= v3.30.2
 
 .PHONY: up up-full down down-full logs psql create-topics \
-        test test-integration \
+        fmt fmt-check vet check test test-integration \
         run-producer consume-producer consume-dlq run-consumer run-replay poison \
         healthz readyz metrics \
         db-migrate db-migrate-down db-status db-reset refresh-mv \
@@ -10,7 +11,7 @@ POSTGRES_DSN ?= postgres://etl:etl@localhost:5433/etl?sslmode=disable
 up:
 	docker compose up -d
 
-up-full:
+up-full: bin/consumer
 	docker compose --profile full up -d --build
 	@for i in $$(seq 1 60); do \
 		if docker compose exec -T postgres psql -U etl -d etl -c 'SELECT 1' >/dev/null 2>&1; then \
@@ -41,8 +42,28 @@ psql:
 create-topics:
 	bash scripts/create-topics.sh
 
+# --- hygiene / tests -------------------------------------------------------
+
+fmt:
+	gofmt -w .
+
+fmt-check:
+	@files=$$(gofmt -l .); \
+	if [ -n "$$files" ]; then \
+		echo "These files need gofmt:"; \
+		echo "$$files"; \
+		exit 1; \
+	fi
+
+vet:
+	go vet ./...
+
+check: fmt-check vet
+	go build ./...
+	go test -race -count=1 -timeout 5m ./...
+
 test:
-	go test ./...
+	go test -race -count=1 ./...
 
 test-integration:
 	@docker image inspect confluentinc/confluent-local:7.5.0 >/dev/null 2>&1 || \
@@ -50,7 +71,9 @@ test-integration:
 		 docker pull confluentinc/confluent-local:7.5.0)
 	@docker image inspect postgres:16-alpine >/dev/null 2>&1 || \
 		docker pull postgres:16-alpine
-	go test -count=1 -tags=integration ./...
+	go test -race -count=1 -tags=integration -timeout 20m ./...
+
+# --- running ---------------------------------------------------------------
 
 run-producer:
 	go run ./cmd/producer
@@ -86,13 +109,13 @@ metrics:
 # --- migrations -------------------------------------------------------------
 
 db-migrate:
-	go run github.com/pressly/goose/v3/cmd/goose@latest -dir migrations postgres "$(POSTGRES_DSN)" up
+	go run github.com/pressly/goose/v3/cmd/goose@$(GOOSE_VERSION) -dir migrations postgres "$(POSTGRES_DSN)" up
 
 db-migrate-down:
-	go run github.com/pressly/goose/v3/cmd/goose@latest -dir migrations postgres "$(POSTGRES_DSN)" down
+	go run github.com/pressly/goose/v3/cmd/goose@$(GOOSE_VERSION) -dir migrations postgres "$(POSTGRES_DSN)" down
 
 db-status:
-	go run github.com/pressly/goose/v3/cmd/goose@latest -dir migrations postgres "$(POSTGRES_DSN)" status
+	go run github.com/pressly/goose/v3/cmd/goose@$(GOOSE_VERSION) -dir migrations postgres "$(POSTGRES_DSN)" status
 
 db-reset:
 	docker compose exec postgres psql -U etl -d etl -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO etl;'
@@ -103,13 +126,6 @@ refresh-mv:
 
 # --- docker packaging -------------------------------------------------------
 
-docker-build:
-	docker compose --profile full build
-
-docker-run-consumer: docker-build
-	docker compose --profile full up -d consumer
-
-
 bin/consumer:
 	@mkdir -p bin
 	CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o bin/consumer ./cmd/consumer
@@ -117,12 +133,5 @@ bin/consumer:
 docker-build: bin/consumer
 	docker compose --profile full build
 
-up-full: bin/consumer
-	docker compose --profile full up -d --build
-	@for i in $$(seq 1 60); do \
-		if docker compose exec -T postgres psql -U etl -d etl -c 'SELECT 1' >/dev/null 2>&1; then \
-			break; \
-		fi; \
-		echo "waiting for postgres..."; sleep 2; \
-	done
-	$(MAKE) db-migrate
+docker-run-consumer: docker-build
+	docker compose --profile full up -d consumer

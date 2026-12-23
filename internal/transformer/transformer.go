@@ -28,7 +28,6 @@ var allowedTypes = map[string]bool{
 	"logout":   true,
 }
 
-
 func Transform(e event.Event) (event.Event, error) {
 	if _, err := uuid.Parse(e.ID); err != nil {
 		return event.Event{}, fmt.Errorf("%w: bad uuid %q", ErrInvalid, e.ID)
@@ -55,7 +54,6 @@ func Transform(e event.Event) (event.Event, error) {
 
 	return e, nil
 }
-
 
 func TransformBatch(events []event.Event) ([]event.Event, []Rejection) {
 	valid := make([]event.Event, 0, len(events))

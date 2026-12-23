@@ -7,22 +7,10 @@
 
 ## Run
 
+Prerequisites: Docker with Compose v2, Go matching the `go` directive in `go.mod`, GNU make.
 
-## Pipeline
-1. `producer` → Kafka topic `events.raw`
-2. `extractor` → consume
-3. `transformer` → validate + normalize
-4. `loader` → Postgres `events` table
-5. `pipeline` → wires 2–4 with at-least-once semantics
+### Quick start (whole stack)
 
-## Semantics
-- **At-least-once:** Kafka offsets are committed only after the loader
-  returns. If the process dies mid-batch, the batch is re-read on restart.
-- **Idempotent sink:** `loader` uses `INSERT ... ON CONFLICT (id) DO NOTHING`,
-  so re-processing is safe.
-- **Poison messages:** transformer rejections are logged and skipped;
-  offsets still advance so the consumer does not loop forever.
-
-## Ports
-- Kafka: `localhost:9092`
-- Postgres: `localhost:5433`
+```bash
+cp .env.example .env
+make up-full          # build consumer binary, docker compose --profile full up, wait for Postgres, run migrations
